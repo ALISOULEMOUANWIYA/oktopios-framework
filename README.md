@@ -4,6 +4,9 @@ Framework web **MVC** pour le langage **[Oktopios](https://pypi.org/project/okto
 dans l'esprit de **Django** et **Symfony** — on reprend leurs points forts, on
 vise à transformer leurs points faibles en points forts.
 
+> 🌊 **Site vitrine** : https://claude.ai/artifact/28Y5ZXS1V1RLj5rcv62mEE
+> — présentation de l'écosystème (source dans [`site/index.html`](site/index.html)).
+
 Troisième couche de l'écosystème, façon Django/Symfony :
 
 | Couche | Rôle | Équivalent |
