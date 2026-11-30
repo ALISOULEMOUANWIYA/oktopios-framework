@@ -17,6 +17,7 @@ inject Hash
 inject Json
 inject String
 inject Map
+inject Time
 
 class Jwt {
     var secret: any
@@ -25,21 +26,32 @@ class Jwt {
         this.secret = secret
     }
 
-    // Signature (base64url du HMAC-SHA256 du corps header.payload).
+    // Signature : base64url (sans remplissage) des octets BRUTS du HMAC-SHA256
+    // du corps "header.payload" (RFC 7515). Jeton accepté par jwt.io / PyJWT.
     fun signature(corps: any): any {
-        return Hash.b64urlEncode(Hash.hmac(this.secret, corps, "sha256"))
+        return Hash.hmacB64url(this.secret, corps, "sha256")
     }
 
     // Produit un token "header.payload.signature".
-    fun signer(payload: any): any {
+    // Si `ttl` (secondes) > 0, ajoute un claim `exp` (expiration).
+    fun signerExp(payload: any, ttl: any): any {
         var header = { "alg": "HS256", "typ": "JWT" }
+        if (ttl > 0) {
+            payload["exp"] = Time.now() + ttl
+        }
         var h64 = Hash.b64urlEncode(Json.stringify(header))
         var p64 = Hash.b64urlEncode(Json.stringify(payload))
         var corps = h64 + "." + p64
         return corps + "." + this.signature(corps)
     }
 
-    // Vérifie la signature et renvoie le payload (map), ou null si invalide.
+    // Produit un token sans expiration.
+    fun signer(payload: any): any {
+        return this.signerExp(payload, 0)
+    }
+
+    // Vérifie la signature (ET l'expiration si présente) et renvoie le
+    // payload (map), ou null si invalide / expiré.
     fun verifier(token: any): any {
         if (token == null) { return null }
         var parts = String.split(token, ".")
@@ -50,7 +62,12 @@ class Jwt {
         var attendu = this.signature(corps)
         if (Hash.compare(attendu, parts[2]) == false) { return null }
         var payloadJson = Hash.b64urlDecode(parts[1])
-        return Json.parse(payloadJson)
+        var payload = Json.parse(payloadJson)
+        // Vérification du claim `exp` (secondes depuis l'epoch) s'il existe.
+        if (Map.has(payload, "exp")) {
+            if (Time.now() >= payload["exp"]) { return null }
+        }
+        return payload
     }
 
     // Lit "Authorization: Bearer <token>" et renvoie le payload vérifié, ou null.

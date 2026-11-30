@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.0] — JWT conforme RFC 7515/7519 (signature interopérable + `exp`)
+
+### Corrigé
+- **JWT (`jwt.okp`) maintenant conforme à la RFC** (point 5.1 du rapport
+  Oktopios Learn) :
+  - la **signature** est désormais `base64url(octets bruts du HMAC-SHA256)` via
+    le nouveau natif `Hash.hmacB64url` (avant : `b64url(hex(HMAC))`, non
+    interopérable) ;
+  - plus de remplissage `=` dans les segments (base64url canonique) ;
+  - conséquence : les jetons sont **acceptés par jwt.io, PyJWT, jsonwebtoken…**
+
+### Ajouté
+- **`Jwt.signerExp(payload, ttl)`** : signe un token avec un claim `exp`
+  (expiration à `Time.now() + ttl` secondes). `signer(payload)` reste
+  sans expiration.
+- **`Jwt.verifier`** vérifie désormais le claim `exp` s'il est présent : un
+  jeton expiré renvoie `null`.
+
+### Requiert
+- **`oktopios>=0.22.0`** (pour `Hash.hmacB64url`).
+
 ## [0.18.0] — File d'attente de jobs & tâches planifiées
 
 ### Ajouté
