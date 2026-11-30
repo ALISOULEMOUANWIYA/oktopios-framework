@@ -13,19 +13,30 @@ inject Hash
 inject Random
 inject Map
 inject String
+inject DataImport
 
 class Auth {
-    var sessions: any      // token -> nom d'utilisateur
+    var sessions: any      // token -> { user, role }  (mode mémoire)
+    var db: any            // chemin de base si mode partagé, sinon null
 
     fun __construct() {
         this.sessions = {}
+        this.db = null
     }
 
-    // --- Mots de passe (sel aléatoire + SHA-256) -----------------------
+    // Active le stockage des sessions EN BASE (partagé entre instances — utile
+    // en production derrière un load-balancer). À appeler une fois au démarrage.
+    fun useDatabase(db: any): any {
+        this.db = db
+        DataImport.execSQL(db, "CREATE TABLE IF NOT EXISTS oktopios_sessions (token TEXT PRIMARY KEY, nom TEXT, role TEXT)", [])
+        return this
+    }
+
+    // --- Mots de passe (sel aléatoire + PBKDF2-HMAC-SHA256) ------------
     // Retourne "sel$empreinte" ; à stocker tel quel en base.
     fun hashPassword(pw: any): any {
         var sel = Random.uuid()
-        var empreinte = Hash.sha256(sel + pw)
+        var empreinte = Hash.pbkdf2(pw, sel)
         return sel + "$" + empreinte
     }
 
@@ -36,8 +47,8 @@ class Auth {
         var parts = String.split(stored, "$")
         var sel = parts[0]
         var attendu = parts[1]
-        var calc = Hash.sha256(sel + pw)
-        return calc == attendu
+        var calc = Hash.pbkdf2(pw, sel)
+        return Hash.compare(calc, attendu)
     }
 
     // --- Sessions ------------------------------------------------------
@@ -49,15 +60,24 @@ class Auth {
     // Ouvre une session en précisant le rôle (ex. "admin").
     fun loginAs(username: any, role: any): any {
         var token = Random.uuid()
-        var record = { "user": username, "role": role }
-        var s = Map.set(this.sessions, token, record)
-        this.sessions = s
+        if (this.db != null) {
+            DataImport.execSQL(this.db, "INSERT INTO oktopios_sessions (token, nom, role) VALUES (?, ?, ?)", [token, username, role])
+        } else {
+            var record = { "user": username, "role": role }
+            var s = Map.set(this.sessions, token, record)
+            this.sessions = s
+        }
         return token
     }
 
     // Nom d'utilisateur associé au token, ou null.
     fun userFor(token: any): any {
         if (token == null) { return null }
+        if (this.db != null) {
+            var lignesSql = DataImport.execSQL(this.db, "SELECT nom FROM oktopios_sessions WHERE token = ?", [token])
+            for (r in lignesSql) { return r["nom"] }
+            return null
+        }
         if (Map.has(this.sessions, token) == true) {
             var rec = Map.get(this.sessions, token)
             return rec["user"]
@@ -68,6 +88,11 @@ class Auth {
     // Rôle associé au token, ou null.
     fun roleFor(token: any): any {
         if (token == null) { return null }
+        if (this.db != null) {
+            var lignesSql = DataImport.execSQL(this.db, "SELECT role FROM oktopios_sessions WHERE token = ?", [token])
+            for (r in lignesSql) { return r["role"] }
+            return null
+        }
         if (Map.has(this.sessions, token) == true) {
             var rec = Map.get(this.sessions, token)
             return rec["role"]
@@ -82,6 +107,10 @@ class Auth {
 
     // Ferme la session.
     fun logout(token: any): any {
+        if (this.db != null) {
+            DataImport.execSQL(this.db, "DELETE FROM oktopios_sessions WHERE token = ?", [token])
+            return null
+        }
         var s = Map.remove(this.sessions, token)
         this.sessions = s
         return null

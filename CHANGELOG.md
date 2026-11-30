@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.0] — Hachage PBKDF2 + sessions/flash partagés en base
+
+### Changé
+- **Hachage des mots de passe en PBKDF2** (`Hash.pbkdf2`, `oktopios>=0.18.0`) au
+  lieu d'un simple SHA-256 salé — bien plus résistant au bruteforce. `verify`
+  utilise une comparaison en temps constant. *(Les empreintes SHA-256 créées
+  avant ne sont plus valides : re-hacher les mots de passe existants.)*
+
+### Ajouté
+- **`Auth.useDatabase(db)`** et **`FlashBag.useDatabase(db)`** : stockent les
+  sessions (`oktopios_sessions`) et les messages flash (`oktopios_flash`) **en
+  base**, partagés entre instances — nécessaire pour scaler derrière un
+  load-balancer. Par défaut, le stockage reste en mémoire (inchangé).
+
+### Changé
+- Dépendance relevée à **`oktopios>=0.18.0`**.
+
 ## [0.14.0] — API REST : CRUD complet, pagination, validation, includes
 
 ### Ajouté

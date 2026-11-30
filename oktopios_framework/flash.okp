@@ -11,16 +11,30 @@
 //    var html = flash.render(cle)                   // à l'affichage (puis vidé)
 // =====================================================================
 inject Map
+inject DataImport
 
 class FlashBag {
-    var store: any      // clé -> liste de { type, message }
+    var store: any      // clé -> liste de { type, message }  (mode mémoire)
+    var db: any         // chemin de base si mode partagé, sinon null
 
     fun __construct() {
         this.store = {}
+        this.db = null
+    }
+
+    // Active le stockage des messages EN BASE (partagé entre instances).
+    fun useDatabase(db: any): any {
+        this.db = db
+        DataImport.execSQL(db, "CREATE TABLE IF NOT EXISTS oktopios_flash (cle TEXT, type TEXT, message TEXT)", [])
+        return this
     }
 
     // Ajoute un message (type libre : "success", "error", "info"…).
     fun add(cle: any, type: any, message: any): any {
+        if (this.db != null) {
+            DataImport.execSQL(this.db, "INSERT INTO oktopios_flash (cle, type, message) VALUES (?, ?, ?)", [cle, type, message])
+            return null
+        }
         var liste = []
         if (Map.has(this.store, cle) == true) {
             liste = Map.get(this.store, cle)
@@ -34,6 +48,11 @@ class FlashBag {
 
     // Récupère ET efface les messages de la clé.
     fun pull(cle: any): any {
+        if (this.db != null) {
+            var lignesSql = DataImport.execSQL(this.db, "SELECT type, message FROM oktopios_flash WHERE cle = ?", [cle])
+            DataImport.execSQL(this.db, "DELETE FROM oktopios_flash WHERE cle = ?", [cle])
+            return lignesSql
+        }
         if (Map.has(this.store, cle) == false) { return [] }
         var liste = Map.get(this.store, cle)
         var s = Map.remove(this.store, cle)

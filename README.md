@@ -359,6 +359,20 @@ var html = flash.render(authService.tokenFromRequest(req))   // rend puis vide
 `FlashBag` : `add(cle, type, message)`, `pull(cle)`, `render(cle)`. Démo
 complète (relations + pagination + flash) : `examples/blog_avance.okp`.
 
+### Scaling multi-instances (sessions/flash en base)
+
+Par défaut, sessions (auth) et messages flash vivent en mémoire du processus.
+Derrière un load-balancer (plusieurs instances), stocke-les **en base** pour
+qu'elles soient partagées :
+
+```okp
+authService.useDatabase("app.db")   // sessions dans oktopios_sessions
+flash.useDatabase("app.db")         // messages dans oktopios_flash
+```
+
+Les mots de passe sont hachés en **PBKDF2** (sel aléatoire, comparaison en temps
+constant) via `authService.hashPassword` / `verify`.
+
 ## Autorisation par rôle 🛡️
 
 ```okp
