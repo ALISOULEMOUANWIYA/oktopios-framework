@@ -106,6 +106,32 @@ def test_rest_include_relation(server):
     assert st == 200
     one = json.loads(body)
     assert one["categorie"]["nom"] == "Papeterie"   # relation incluse
+    assert "rayon" not in one["categorie"]          # pas de profondeur par défaut
+
+
+def test_rest_deep_include(server):
+    st, body, _ = _req(server, "GET", "/api/produits/1?include=categorie.rayon")
+    assert st == 200
+    one = json.loads(body)
+    assert one["categorie"]["rayon"]["nom"] == "Bureau"   # include imbriqué 2 niveaux
+
+
+def test_rest_dynamic_filters(server):
+    # crée des produits à filtrer
+    _req(server, "POST", "/api/produits", body='{"nom": "Gomme", "prix": 1}')
+    _req(server, "POST", "/api/produits", body='{"nom": "Classeur", "prix": 8}')
+    # filtre numérique prix > 3
+    st, body, _ = _req(server, "GET", "/api/produits?prix__gt=3")
+    assert st == 200
+    noms = [p["nom"] for p in json.loads(body)]
+    assert "Classeur" in noms and "Gomme" not in noms
+    # filtre LIKE
+    st2, body2, _ = _req(server, "GET", "/api/produits?nom__like=Cla%")
+    assert [p["nom"] for p in json.loads(body2)] == ["Classeur"]
+    # filtre + pagination : total reflète le filtre
+    st3, body3, _ = _req(server, "GET", "/api/produits?prix__gte=1&page=1&perPage=1")
+    env = json.loads(body3)
+    assert env["total"] >= 3 and len(env["data"]) == 1
 
 
 def test_rest_pagination_envelope(server):

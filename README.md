@@ -401,8 +401,9 @@ api.resource("/api/articles")
 ```
 
 - **Pagination** : `?page=2&perPage=10` → `{ data, page, perPage, total }`.
+- **Filtres** : `?prix__gt=10&nom__like=okp%` (`__gt/lt/gte/lte/ne/like`, combinables).
 - **Validation** : `POST`/`PUT` valident via les décorateurs du modèle → **422** `{ erreurs }`.
-- **Relations** : non incluses par défaut ; `?include=auteur,tags` les sérialise.
+- **Relations** : non incluses par défaut ; `?include=auteur,tags` — et imbriqué `?include=auteur.categorie`.
 
 Démo complète (REST CRUD + rôle) : `examples/rest_api.okp`.
 

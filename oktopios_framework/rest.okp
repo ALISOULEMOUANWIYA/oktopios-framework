@@ -60,22 +60,102 @@ class Rest {
         return String.split(q["include"], ",")
     }
 
-    // Convertit une entité en map : colonnes toujours, relations seulement si
-    // listées dans `includes`.
-    fun serialiser(entity: any, includes: any): any {
+    // Classe liée d'un champ relation (M2O / O2M / M2M).
+    fun classeRelation(entity: any, f: string): any {
+        if (this.repo.schema.isRelation(entity, f) == true) { return this.repo.schema.relClass(entity, f) }
+        if (this.repo.schema.isOneToMany(entity, f) == true) { return this.repo.schema.o2mClass(entity, f) }
+        return this.repo.schema.m2mClass(entity, f)
+    }
+
+    // Construit un arbre d'includes { champ -> [sous-chemins] } depuis une liste
+    // de chemins "auteur", "auteur.categorie", "tags"…
+    fun arbreDeListe(paths: any): any {
+        var arbre = {}
+        for (p in paths) {
+            var parts = String.split(p, ".")
+            var top = parts[0]
+            var sub = ""
+            var i = 0
+            for (seg in parts) {
+                if (i >= 1) {
+                    if (sub != "") { sub = sub + "." }
+                    sub = sub + seg
+                }
+                i = i + 1
+            }
+            var existant = []
+            if (Map.has(arbre, top) == true) { existant = Map.get(arbre, top) }
+            if (sub != "") { existant = existant + [sub] }
+            arbre = Map.set(arbre, top, existant)
+        }
+        return arbre
+    }
+
+    fun arbreIncludes(req: any): any {
+        return this.arbreDeListe(this.includesDe(req))
+    }
+
+    // Sérialise une entité : colonnes toujours ; relations seulement si présentes
+    // dans l'arbre (récursif pour l'imbrication profonde).
+    fun serialiser(entity: any, arbre: any): any {
         var m = {}
         for (f in Type.fields(entity)) {
-            var estRelation = this.repo.schema.isRelation(entity, f)
-            if (this.repo.schema.isCollection(entity, f) == true) { estRelation = true }
-            if (estRelation == false) {
-                m = Map.set(m, f, Type.get(entity, f))
-            } else {
-                if (this.contient(includes, f) == true) {
+            var estM2O = this.repo.schema.isRelation(entity, f)
+            var estColl = this.repo.schema.isCollection(entity, f)
+            if (estM2O == false) {
+                if (estColl == false) {
                     m = Map.set(m, f, Type.get(entity, f))
+                } else {
+                    if (Map.has(arbre, f) == true) {
+                        var sc = this.serialiserListe(entity, f, Map.get(arbre, f))
+                        m = Map.set(m, f, sc)
+                    }
+                }
+            } else {
+                if (Map.has(arbre, f) == true) {
+                    var sr = this.serialiserLie(entity, f, Map.get(arbre, f))
+                    m = Map.set(m, f, sr)
                 }
             }
         }
         return m
+    }
+
+    // Sérialise une relation @ManyToOne, en rechargeant l'objet si des
+    // sous-includes sont demandés (pour peupler ses propres relations).
+    fun serialiserLie(entity: any, f: string, sousIncludes: any): any {
+        var lie = Type.get(entity, f)
+        if (lie == null) { return null }
+        var n = 0
+        for (s in sousIncludes) { n = n + 1 }
+        if (n == 0) { return this.serialiser(lie, {}) }
+        var cls = this.classeRelation(entity, f)
+        var relRepo = new Repo(this.repo.db, Type.create(cls))
+        var idLie = Type.get(lie, this.repo.schema.idField(lie))
+        var complet = relRepo.find(idLie)
+        return this.serialiser(complet, this.arbreDeListe(sousIncludes))
+    }
+
+    // Sérialise une collection (@OneToMany / @ManyToMany).
+    fun serialiserListe(entity: any, f: string, sousIncludes: any): any {
+        var items = Type.get(entity, f)
+        if (items == null) { return [] }
+        var n = 0
+        for (s in sousIncludes) { n = n + 1 }
+        var cls = this.classeRelation(entity, f)
+        var sousArbre = this.arbreDeListe(sousIncludes)
+        var arr = []
+        for (it in items) {
+            if (n == 0) {
+                arr = arr + [this.serialiser(it, {})]
+            } else {
+                var relRepo = new Repo(this.repo.db, Type.create(cls))
+                var idIt = Type.get(it, this.repo.schema.idField(it))
+                var complet = relRepo.find(idIt)
+                arr = arr + [this.serialiser(complet, sousArbre)]
+            }
+        }
+        return arr
     }
 
     // --- Validation ------------------------------------------------------
@@ -101,25 +181,70 @@ class Rest {
         return obj
     }
 
+    // --- Filtres dynamiques (?col=v, ?col__gt=10, ?col__like=%x%…) -------
+    fun estReserve(k: any): bool {
+        if (k == "page") { return true }
+        if (k == "perPage") { return true }
+        if (k == "include") { return true }
+        return false
+    }
+
+    // Suffixe d'opérateur -> opérateur SQL.
+    fun opSql(suffixe: any): any {
+        if (suffixe == "gt") { return ">" }
+        if (suffixe == "lt") { return "<" }
+        if (suffixe == "gte") { return ">=" }
+        if (suffixe == "lte") { return "<=" }
+        if (suffixe == "ne") { return "!=" }
+        if (suffixe == "like") { return "LIKE" }
+        return "="
+    }
+
+    // Construit un Query filtré d'après les paramètres non réservés.
+    fun construireQuery(req: any): any {
+        var q = this.repo.query()
+        var params = req["query"]
+        for (k in Map.keys(params)) {
+            if (this.estReserve(k) == false) {
+                var col = k
+                var op = "="
+                if (String.contains(k, "__") == true) {
+                    var parts = String.split(k, "__")
+                    col = parts[0]
+                    op = this.opSql(parts[1])
+                }
+                var valeur = Map.get(params, k)
+                if (op == "LIKE") {
+                    q.like(col, valeur)
+                } else {
+                    q.where(col, op, valeur)
+                }
+            }
+        }
+        return q
+    }
+
     // --- Endpoints -------------------------------------------------------
     fun liste(req: any): any {
         var q = req["query"]
-        var includes = this.includesDe(req)
-        var entities = null
+        var arbre = this.arbreIncludes(req)
+        var requete = this.construireQuery(req)
         var meta = null
         if (Map.has(q, "page") == true) {
             var page = ValueTO.toInt(q["page"])
             if (page < 1) { page = 1 }
             var pp = this.perPage
             if (Map.has(q, "perPage") == true) { pp = ValueTO.toInt(q["perPage"]) }
-            entities = this.repo.page(pp, page)
-            meta = { "page": page, "perPage": pp, "total": this.repo.count() }
-        } else {
-            entities = this.repo.all()
+            var total = requete.count()        // total AVEC les filtres
+            var dec = (page - 1) * pp
+            requete.limit(pp)
+            requete.offset(dec)
+            meta = { "page": page, "perPage": pp, "total": total }
         }
+        var entities = this.repo.hydrateRows(requete.get())
         var arr = []
         for (e in entities) {
-            arr = arr + [this.serialiser(e, includes)]
+            arr = arr + [this.serialiser(e, arbre)]
         }
         if (meta != null) {
             var env = { "data": arr, "page": meta["page"], "perPage": meta["perPage"], "total": meta["total"] }
@@ -137,7 +262,7 @@ class Rest {
             var nf = { "status": 404, "json": { "erreur": "introuvable" } }
             return nf
         }
-        var r = { "json": this.serialiser(e, this.includesDe(req)) }
+        var r = { "json": this.serialiser(e, this.arbreIncludes(req)) }
         return r
     }
 
@@ -148,7 +273,7 @@ class Rest {
         var invalide = this.valider(obj)
         if (invalide != null) { return invalide }
         this.repo.save(obj)
-        var r = { "status": 201, "json": this.serialiser(obj, []) }
+        var r = { "status": 201, "json": this.serialiser(obj, {}) }
         return r
     }
 
@@ -164,7 +289,7 @@ class Rest {
         var invalide = this.valider(e)
         if (invalide != null) { return invalide }
         this.repo.update(e)
-        var r = { "json": this.serialiser(e, []) }
+        var r = { "json": this.serialiser(e, {}) }
         return r
     }
 

@@ -17,10 +17,17 @@ use "oktopios_framework/rest.okp"
 inject Environnement
 inject File
 
+@Entity("rayons")
+class Rayon {
+    @Id var id: int
+    @Column("nom") var nom: string
+}
+
 @Entity("categories")
 class Categorie {
     @Id var id: int
     @Column("nom") var nom: string
+    @ManyToOne("Rayon") var rayon: any
 }
 
 @Entity("produits")
@@ -36,12 +43,19 @@ class Produit {
 var DB = "rest_api.db"
 if (File.exists(DB) == true) { File.remove(DB) }
 var schema = new Schema()
+schema.migrate(DB, new Rayon())
 schema.migrate(DB, new Categorie())
 schema.migrate(DB, new Produit())
+
+var repoRayon = new Repo(DB, new Rayon())
+var rayon = new Rayon()
+rayon.nom = "Bureau"
+repoRayon.save(rayon)
 
 var repoCat = new Repo(DB, new Categorie())
 var cat = new Categorie()
 cat.nom = "Papeterie"
+cat.rayon = rayon
 repoCat.save(cat)
 
 var repo = new Repo(DB, new Produit())

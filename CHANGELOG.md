@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0] — API REST : filtres dynamiques + includes profonds
+
+### Ajouté
+- **Filtres dynamiques** sur `GET base` : `?col=v`, `?col__gt=`, `__lt`,
+  `__gte`, `__lte`, `__ne`, `__like`. Combinables et compatibles avec la
+  pagination (`total` reflète les filtres). Bâtis sur le `Query` de l'ORM
+  (paramétré, anti-injection).
+- **Includes imbriqués** : `?include=auteur.categorie` sérialise les relations
+  sur plusieurs niveaux (rechargement à la demande). Sérialisation récursive ;
+  les relations restent hors réponse tant qu'elles ne sont pas demandées.
+
 ## [0.15.0] — Hachage PBKDF2 + sessions/flash partagés en base
 
 ### Changé
