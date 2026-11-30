@@ -1,0 +1,92 @@
+// =====================================================================
+//  oktopios-framework — File d'attente de jobs & tâches planifiées
+//  Chargé via :  use "oktopios_framework/jobs.okp"
+//
+//  - Queue : file PERSISTANTE en base (table oktopios_jobs). L'application web
+//    y empile des jobs (push) ; un worker les traite (workOnce) — typiquement
+//    dans un processus séparé, pour ne pas bloquer les requêtes.
+//  - Cron  : exécute une tâche au plus une fois par intervalle (table
+//    oktopios_cron), à appeler dans la boucle d'un worker.
+// =====================================================================
+inject DataImport
+inject Json
+inject Map
+inject Time
+
+class Queue {
+    var db: any
+
+    fun __construct(db: any) {
+        this.db = db
+        DataImport.execSQL(db, "CREATE TABLE IF NOT EXISTS oktopios_jobs (id INTEGER PRIMARY KEY, type TEXT, payload TEXT, statut TEXT, cree_le TEXT, traite_le TEXT)", [])
+    }
+
+    // Empile un job (payload = map, sérialisé en JSON). Renvoie son id.
+    fun push(type: any, payload: any): int {
+        var pj = Json.stringify(payload)
+        return DataImport.execSQL(this.db, "INSERT INTO oktopios_jobs (type, payload, statut, cree_le) VALUES (?, ?, 'pending', datetime('now'))", [type, pj])
+    }
+
+    fun enAttente(): any {
+        return DataImport.execSQL(this.db, "SELECT * FROM oktopios_jobs WHERE statut = 'pending' ORDER BY id", [])
+    }
+
+    fun compte(statut: any): int {
+        var lignesSql = DataImport.execSQL(this.db, "SELECT COUNT(*) AS n FROM oktopios_jobs WHERE statut = ?", [statut])
+        return lignesSql[0]["n"]
+    }
+
+    // Traite tous les jobs en attente avec `handlers` (map type -> fonction(payload)).
+    // Marque chaque job 'done', 'failed' (handler a renvoyé false) ou 'no_handler'.
+    // Renvoie le nombre de jobs traités avec succès.
+    fun workOnce(handlers: any): int {
+        var jobs = this.enAttente()
+        var n = 0
+        for (j in jobs) {
+            var type = j["type"]
+            if (Map.has(handlers, type) == true) {
+                var fn = Map.get(handlers, type)
+                var payload = Json.parse(j["payload"])
+                var ok = fn(payload)
+                if (ok == false) {
+                    DataImport.execSQL(this.db, "UPDATE oktopios_jobs SET statut='failed', traite_le=datetime('now') WHERE id = ?", [j["id"]])
+                } else {
+                    DataImport.execSQL(this.db, "UPDATE oktopios_jobs SET statut='done', traite_le=datetime('now') WHERE id = ?", [j["id"]])
+                    n = n + 1
+                }
+            } else {
+                DataImport.execSQL(this.db, "UPDATE oktopios_jobs SET statut='no_handler' WHERE id = ?", [j["id"]])
+            }
+        }
+        return n
+    }
+}
+
+
+// Tâches planifiées : une tâche n'est « due » qu'une fois par intervalle.
+class Cron {
+    var db: any
+
+    fun __construct(db: any) {
+        this.db = db
+        DataImport.execSQL(db, "CREATE TABLE IF NOT EXISTS oktopios_cron (nom TEXT PRIMARY KEY, dernier REAL)", [])
+    }
+
+    // Vrai si `nom` est due (intervalle en secondes écoulé depuis la dernière
+    // exécution) ; marque alors l'exécution à `maintenant` (défaut Time.now()).
+    fun due(nom: any, intervalle: any): bool {
+        var maintenant = Time.now()
+        var lignesSql = DataImport.execSQL(this.db, "SELECT dernier FROM oktopios_cron WHERE nom = ?", [nom])
+        var dernier = null
+        for (r in lignesSql) { dernier = r["dernier"] }
+        if (dernier == null) {
+            DataImport.execSQL(this.db, "INSERT INTO oktopios_cron (nom, dernier) VALUES (?, ?)", [nom, maintenant])
+            return true
+        }
+        if ((maintenant - dernier) >= intervalle) {
+            DataImport.execSQL(this.db, "UPDATE oktopios_cron SET dernier = ? WHERE nom = ?", [maintenant, nom])
+            return true
+        }
+        return false
+    }
+}

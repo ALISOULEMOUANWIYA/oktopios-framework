@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0] — File d'attente de jobs & tâches planifiées
+
+### Ajouté
+- `oktopios_framework/jobs.okp` :
+  - **`Queue`** — file **persistante** en base (`oktopios_jobs`) : `push(type,
+    payload)` côté app, `workOnce(handlers)` côté worker (statuts
+    `done`/`failed`/`no_handler`). Permet un traitement **différé** hors requête.
+  - **`Cron`** — `due(nom, intervalle)` : exécute une tâche au plus une fois par
+    intervalle (table `oktopios_cron`), à appeler dans la boucle d'un worker.
+- Commande **`oktopios jobs:work`** (exécute `bin/jobs.okp`).
+- Démo `examples/jobs_demo.okp` + test `tests/test_jobs.py`.
+
 ## [0.17.0] — Authentification JWT (API stateless)
 
 ### Ajouté

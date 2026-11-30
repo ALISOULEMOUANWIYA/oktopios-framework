@@ -1,0 +1,38 @@
+// Démo : file d'attente de jobs + tâches planifiées (jobs.okp)
+// Lancer :  okp examples/jobs_demo.okp
+use "oktopios_framework/jobs.okp"
+inject File
+
+var DB = "jobs_demo.db"
+if (File.exists(DB) == true) { File.remove(DB) }
+var q = new Queue(DB)
+
+// L'application web empile des jobs (traitement différé, hors requête).
+q.push("email", { "to": "awa@example.com", "sujet": "Bienvenue" })
+q.push("email", { "to": "ben@example.com", "sujet": "Facture" })
+q.push("rapport", { "jour": "2026-01-01" })
+
+// Le worker : des handlers par type de job.
+fun envoyerEmail(p: any): any {
+    print("  [email] -> " + p["to"] + " : " + p["sujet"])
+    return true
+}
+fun genererRapport(p: any): any {
+    print("  [rapport] jour " + p["jour"])
+    return true
+}
+var handlers = { "email": envoyerEmail, "rapport": genererRapport }
+
+print("En attente : " + q.compte("pending"))
+print("Traitement...")
+var n = q.workOnce(handlers)
+print("Traites : " + n + "  |  restants : " + q.compte("pending"))
+
+// Tâche planifiée : exécutée au plus une fois par heure.
+var cron = new Cron(DB)
+if (cron.due("nettoyage", 3600) == true) {
+    print("Cron : nettoyage execute")
+}
+if (cron.due("nettoyage", 3600) == false) {
+    print("Cron : nettoyage deja fait cette heure-ci")
+}

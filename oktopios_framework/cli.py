@@ -490,6 +490,20 @@ def cmd_migrate(args):
         return 0
 
 
+def cmd_jobs_work(args):
+    entry = os.path.join("bin", "jobs.okp")
+    if not os.path.exists(entry):
+        print(f"[erreur] worker introuvable : {entry}")
+        return 1
+    cmd = _okp_binary() + [entry]
+    print(f"Worker : {' '.join(cmd)}")
+    try:
+        return subprocess.call(cmd)
+    except KeyboardInterrupt:
+        print("\nWorker arrete.")
+        return 0
+
+
 def cmd_version(args):
     print(f"oktopios-framework {__version__}")
     return 0
@@ -528,6 +542,9 @@ def build_parser():
 
     sp = sub.add_parser("migrate", help="execute bin/migrate.okp")
     sp.set_defaults(func=cmd_migrate)
+
+    sp = sub.add_parser("jobs:work", help="execute le worker bin/jobs.okp (file d'attente)")
+    sp.set_defaults(func=cmd_jobs_work)
 
     sp = sub.add_parser("version", help="affiche la version du framework")
     sp.set_defaults(func=cmd_version)

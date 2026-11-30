@@ -426,6 +426,27 @@ api.use(requireJwtRole(jwt, "admin"))    // 401/403 selon le claim "role"
 
 Démo : `examples/jwt_api.okp`.
 
+## File d'attente & tâches planifiées ⏱️
+
+Traitement **différé** (hors requête HTTP) : l'app empile des jobs, un worker
+les traite (idéalement dans un processus séparé).
+
+```okp
+use "oktopios_framework/jobs.okp"
+
+var q = new Queue("app.db")
+q.push("email", { "to": "awa@example.com", "sujet": "Bienvenue" })   // dans un contrôleur
+
+// --- worker (bin/jobs.okp, lancé par `oktopios jobs:work`) ---
+fun envoyerEmail(p: any): any { /* ... */  return true }
+q.workOnce({ "email": envoyerEmail })        // traite la file (done/failed/no_handler)
+
+var cron = new Cron("app.db")
+if (cron.due("nettoyage", 3600) == true) { /* une fois par heure */ }
+```
+
+Démo : `examples/jobs_demo.okp`.
+
 ## Configuration `.env` (façon Symfony)
 
 `.env.local` (développement) et `.env.prod` (production) contiennent des paires
