@@ -1,0 +1,100 @@
+// =====================================================================
+//  oktopios-framework — JWT (JSON Web Token, HS256)
+//  Chargé via :  use "oktopios_framework/jwt.okp"
+//
+//  Authentification STATELESS pour les API : le serveur ne garde aucune
+//  session, le client renvoie un token signé à chaque requête.
+//  Entièrement écrit en Oktopios (Hash.hmac + base64url + Json).
+//
+//    var jwt = new Jwt("ma-cle-secrete")
+//    var token = jwt.signer({ "sub": "awa", "role": "admin" })
+//    var payload = jwt.verifier(token)          // map, ou null si invalide
+//
+//    priv.use(requireJwt(jwt))                  // garde : 401 sans token valide
+//    priv.use(requireJwtRole(jwt, "admin"))     // garde : 401/403 selon le rôle
+// =====================================================================
+inject Hash
+inject Json
+inject String
+inject Map
+
+class Jwt {
+    var secret: any
+
+    fun __construct(secret: any) {
+        this.secret = secret
+    }
+
+    // Signature (base64url du HMAC-SHA256 du corps header.payload).
+    fun signature(corps: any): any {
+        return Hash.b64urlEncode(Hash.hmac(this.secret, corps, "sha256"))
+    }
+
+    // Produit un token "header.payload.signature".
+    fun signer(payload: any): any {
+        var header = { "alg": "HS256", "typ": "JWT" }
+        var h64 = Hash.b64urlEncode(Json.stringify(header))
+        var p64 = Hash.b64urlEncode(Json.stringify(payload))
+        var corps = h64 + "." + p64
+        return corps + "." + this.signature(corps)
+    }
+
+    // Vérifie la signature et renvoie le payload (map), ou null si invalide.
+    fun verifier(token: any): any {
+        if (token == null) { return null }
+        var parts = String.split(token, ".")
+        var n = 0
+        for (x in parts) { n = n + 1 }
+        if (n != 3) { return null }
+        var corps = parts[0] + "." + parts[1]
+        var attendu = this.signature(corps)
+        if (Hash.compare(attendu, parts[2]) == false) { return null }
+        var payloadJson = Hash.b64urlDecode(parts[1])
+        return Json.parse(payloadJson)
+    }
+
+    // Lit "Authorization: Bearer <token>" et renvoie le payload vérifié, ou null.
+    fun payloadDe(req: any): any {
+        var headers = req["headers"]
+        if (headers == null) { return null }
+        if (Map.has(headers, "authorization") == false) { return null }
+        var a = Map.get(headers, "authorization")
+        if (String.startsWith(a, "Bearer ") == false) { return null }
+        var token = String.substring(a, 7, String.length(a))
+        return this.verifier(token)
+    }
+}
+
+
+// --- Middlewares « avant » -------------------------------------------
+fun controleJwt(req: any, jwt: any): any {
+    var payload = jwt.payloadDe(req)
+    if (payload == null) {
+        var r = { "status": 401, "json": { "erreur": "token invalide ou absent" } }
+        return r
+    }
+    return null
+}
+
+// Garde : exige un token JWT valide.
+fun requireJwt(jwt: any): any {
+    return lambda(req: any) => controleJwt(req, jwt)
+}
+
+fun controleJwtRole(req: any, jwt: any, role: any): any {
+    var payload = jwt.payloadDe(req)
+    if (payload == null) {
+        var r1 = { "status": 401, "json": { "erreur": "token invalide ou absent" } }
+        return r1
+    }
+    if (payload["role"] != role) {
+        var r2 = { "status": 403, "json": { "erreur": "acces interdit" } }
+        return r2
+    }
+    return null
+}
+
+// Garde : exige un token JWT valide ET le rôle donné (claim "role").
+fun requireJwtRole(jwt: any, role: any): any {
+    return lambda(req: any) => controleJwtRole(req, jwt, role)
+}

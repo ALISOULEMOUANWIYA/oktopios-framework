@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.0] — Authentification JWT (API stateless)
+
+### Ajouté
+- `oktopios_framework/jwt.okp` : classe **`Jwt`** (HS256) écrite entièrement en
+  Oktopios — `signer(payload)`, `verifier(token)`, `payloadDe(req)` (lit
+  `Authorization: Bearer`). Middlewares **`requireJwt(jwt)`** (401 sans token
+  valide) et **`requireJwtRole(jwt, role)`** (401/403). Permet une API
+  **stateless** (aucune session serveur).
+- Démo `examples/jwt_api.okp` (émission de token + routes protégées par rôle) et
+  tests e2e `tests/test_jwt_e2e.py`.
+
 ## [0.16.0] — API REST : filtres dynamiques + includes profonds
 
 ### Ajouté

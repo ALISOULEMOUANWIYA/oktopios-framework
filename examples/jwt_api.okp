@@ -1,0 +1,55 @@
+// =====================================================================
+//  Démo API stateless par JWT
+//    GET /token?user=awa&role=admin   -> { token }
+//    GET /me        (Bearer token)    -> { user, role }   (requireJwt)
+//    GET /admin     (Bearer token)    -> zone admin       (requireJwtRole)
+//
+//  Lancer :  okp examples/jwt_api.okp   (port via OKTOPIOS_PORT)
+// =====================================================================
+use "oktopios_framework/routing.okp"
+use "oktopios_framework/jwt.okp"
+inject Environnement
+
+var jwt = new Jwt("cle-de-demo-a-changer-en-prod")
+var res = new Response()
+
+// Émet un token (en vrai : après vérification des identifiants).
+fun emettre(req: any): any {
+    var q = req["query"]
+    var role = q["role"]
+    if (role == null) { role = "user" }
+    var token = jwt.signer({ "sub": q["user"], "role": role })
+    var corps = { "token": token }
+    var r = { "json": corps }
+    return r
+}
+
+fun moi(req: any): any {
+    var payload = jwt.payloadDe(req)
+    var corps = { "user": payload["sub"], "role": payload["role"] }
+    var r = { "json": corps }
+    return r
+}
+
+fun zoneAdmin(req: any): any {
+    return "Zone admin (JWT) OK"
+}
+
+// Routes publiques
+var pub = new Router()
+pub.get("/token", emettre)
+
+// Routes protégées par JWT
+var api = new Router()
+api.use(requireJwt(jwt))
+api.get("/me", moi)
+
+// Routes réservées au rôle admin
+var admin = new Router()
+admin.use(requireJwtRole(jwt, "admin"))
+admin.get("/admin", zoneAdmin)
+
+var port = Environnement.getenv("OKTOPIOS_PORT")
+if (port == null) { port = 8000 }
+print("JWT API sur http://localhost:" + port)
+admin.run(port)

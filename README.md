@@ -36,7 +36,7 @@ Django tire Python et Symfony tire PHP.
 - ✅ **CLI & scaffolding** (`oktopios new`, générateurs, `serve`, `migrate`)
 - ✅ **Auth & sessions** (hash salé, sessions, cookie/Bearer, garde `requireAuth`)
 - ✅ **Pagination & messages flash** (`Paginator`, `FlashBag`)
-- ✅ **Autorisation par rôle** (`requireRole`) et **API REST auto** (`Rest`)
+- ✅ **Autorisation par rôle** (`requireRole`), **API REST auto** (`Rest`) et **JWT** (`jwt.okp`)
 - ✅ **App de référence `blog_complet` + tests e2e** (toutes les couches, vérifiées via `pytest`)
 
 ## Structure
@@ -406,6 +406,25 @@ api.resource("/api/articles")
 - **Relations** : non incluses par défaut ; `?include=auteur,tags` — et imbriqué `?include=auteur.categorie`.
 
 Démo complète (REST CRUD + rôle) : `examples/rest_api.okp`.
+
+## JWT — API stateless 🎫
+
+Authentification par token signé (HS256), sans session serveur — écrite
+entièrement en Oktopios :
+
+```okp
+use "oktopios_framework/jwt.okp"
+
+var jwt = new Jwt("ma-cle-secrete")
+var token = jwt.signer({ "sub": "awa", "role": "admin" })   // à renvoyer au client
+jwt.verifier(token)                                          // payload, ou null
+
+var api = new Router()
+api.use(requireJwt(jwt))                 // 401 sans "Authorization: Bearer <token>" valide
+api.use(requireJwtRole(jwt, "admin"))    // 401/403 selon le claim "role"
+```
+
+Démo : `examples/jwt_api.okp`.
 
 ## Configuration `.env` (façon Symfony)
 
