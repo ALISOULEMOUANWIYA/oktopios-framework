@@ -517,6 +517,8 @@ def build_parser():
     p = argparse.ArgumentParser(
         prog="oktopios",
         description="Outil CLI du framework web Oktopios (facon django-admin / symfony).",
+        epilog="Apprendre Oktopios (gratuit, dans le navigateur) : https://oktopios.ssafir.com",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = p.add_subparsers(dest="command")
 

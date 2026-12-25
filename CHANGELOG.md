@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.19.1] — Lien du site dans l'aide CLI
+
+### Changé
+- L'aide de la commande `oktopios` (`oktopios -h`) affiche désormais le lien du
+  site d'apprentissage : **https://oktopios.ssafir.com**.
+
 ## [0.19.0] — JWT conforme RFC 7515/7519 (signature interopérable + `exp`)
 
 ### Corrigé
