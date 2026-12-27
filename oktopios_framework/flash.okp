@@ -12,6 +12,7 @@
 // =====================================================================
 inject Map
 inject DataImport
+inject Template
 
 class FlashBag {
     var store: any      // clé -> liste de { type, message }  (mode mémoire)
@@ -60,14 +61,16 @@ class FlashBag {
         return liste
     }
 
-    // Rend les messages en HTML (et les efface).
+    // Rend les messages en HTML (et les efface). Le type et le message sont
+    // échappés (anti-XSS) ; le résultat est marqué HTML sûr (Template.raw) pour
+    // s'afficher directement avec {{flash}} (sans triple accolade).
     fun render(cle: any): string {
         var liste = this.pull(cle)
         var html = ""
         for (f in liste) {
-            html = html + "<div class='flash flash-" + f["type"] + "'>" + f["message"] + "</div>"
+            html = html + "<div class='flash flash-" + Template.htmlEscape(f["type"]) + "'>" + Template.htmlEscape(f["message"]) + "</div>"
         }
-        return html
+        return Template.raw(html)
     }
 }
 

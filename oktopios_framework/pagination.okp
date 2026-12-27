@@ -9,6 +9,7 @@
 //    var liens = pager.links(page, "/")       // barre « Précédent / Suivant »
 // =====================================================================
 inject ValueTO
+inject Template
 
 class Paginator {
     var repo: any
@@ -45,18 +46,20 @@ class Paginator {
         return ValueTO.toInt((t + this.perPage - 1) / this.perPage)
     }
 
-    // Barre de navigation « Précédent / Suivant » (HTML).
+    // Barre de navigation « Précédent / Suivant » (HTML). L'URL est échappée et
+    // le résultat marqué HTML sûr (Template.raw) → s'affiche avec {{liens}}.
     fun links(page: int, baseUrl: string): string {
         var tp = this.totalPages()
+        var u = Template.htmlEscape(baseUrl)
         var html = "<nav class='pagination'>"
         if (page > 1) {
-            html = html + "<a href='" + baseUrl + "?page=" + (page - 1) + "'>&larr; Precedent</a> "
+            html = html + "<a href='" + u + "?page=" + (page - 1) + "'>&larr; Precedent</a> "
         }
         html = html + "<span>Page " + page + " / " + tp + "</span>"
         if (page < tp) {
-            html = html + " <a href='" + baseUrl + "?page=" + (page + 1) + "'>Suivant &rarr;</a>"
+            html = html + " <a href='" + u + "?page=" + (page + 1) + "'>Suivant &rarr;</a>"
         }
         html = html + "</nav>"
-        return html
+        return Template.raw(html)
     }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.20.2] — `{{flash}}` et `{{liens}}` directement (HTML sûr)
+
+### Corrigé
+- **`FlashBag.render` et `Paginator.links` renvoient du HTML « sûr »**
+  (`Template.raw`) : ils s'affichent donc directement avec **`{{flash}}`** et
+  **`{{liens}}`**, sans triple accolade, malgré l'échappement automatique des
+  vues (0.20.1).
+- **Sécurité** : `FlashBag.render` échappe désormais le type et le message
+  (`Template.htmlEscape`), et `Paginator.links` échappe l'URL de base — un
+  message flash contenant une saisie visiteur (`<script>…`) est neutralisé.
+
 ## [0.20.1] — Vues sûres par défaut (anti-XSS)
 
 ### Sécurité
