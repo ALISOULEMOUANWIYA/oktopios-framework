@@ -7,7 +7,7 @@ name = "oktopios-framework"
 version = "0.20.2"
 description = "Framework web MVC pour le langage Oktopios (facon Django / Symfony) — ORM, config par environnement, et plus"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
 requires-python = ">=3.8"
 authors = [{ name = "Mouanwiya Ali Soule" }]
 keywords = ["oktopios", "framework", "web", "mvc", "orm", "okp"]
