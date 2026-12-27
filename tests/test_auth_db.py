@@ -67,10 +67,10 @@ def test_auth_and_flash_database_mode(tmp_path):
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60,
     )
     out = proc.stdout.decode("utf-8", "replace")
-    assert "ok=True" in out, out          # PBKDF2 verify
-    assert "bad=False" in out, out
+    assert "ok=true" in out, out          # PBKDF2 verify
+    assert "bad=false" in out, out
     assert "user=patron" in out, out      # session lue en base
     assert "role=admin" in out, out
-    assert "gone=None" in out, out        # logout supprime la session en base
+    assert "gone=null" in out, out        # logout supprime la session en base
     assert "f1=1" in out, out             # flash en base
     assert "f2=0" in out, out             # one-shot (vidé)

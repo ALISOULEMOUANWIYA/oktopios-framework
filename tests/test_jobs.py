@@ -71,5 +71,5 @@ def test_queue_and_cron(tmp_path):
     assert "nohandler=1" in out, out      # le job sms sans handler
     assert "envoyes=2" in out, out        # le handler a réellement tourné
     assert "failed=1" in out, out         # handler renvoyant false -> failed
-    assert "due1=True" in out, out        # cron : dû la 1re fois
-    assert "due2=False" in out, out       # pas re-dû dans l'intervalle
+    assert "due1=true" in out, out        # cron : dû la 1re fois
+    assert "due2=false" in out, out       # pas re-dû dans l'intervalle

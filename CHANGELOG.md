@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.20.1] — Vues sûres par défaut (anti-XSS)
+
+### Sécurité
+- Les templates de vues bénéficient de l'échappement HTML automatique
+  (`oktopios>=0.31.0`) : les `{{variable}}` sont échappées, donc les données
+  affichées (titres, contenus utilisateur…) ne peuvent plus injecter de script.
+- Le **`{{content}}` d'un layout reste du HTML brut** : `View.render` marque le
+  rendu de la page avec `Template.raw`, donc les layouts existants continuent de
+  fonctionner sans changement.
+
+⚠️ Pour insérer du HTML de confiance via une autre variable, utilisez
+`{{{variable}}}` ou `Template.raw(...)`.
+
+### Requiert
+- **`oktopios>=0.31.0`**.
+
 ## [0.20.0] — Base de données MySQL/MariaDB par configuration (XAMPP, O2switch)
 
 ### Ajouté

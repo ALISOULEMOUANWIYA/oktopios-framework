@@ -36,7 +36,10 @@ class View {
     fun render(name: string, vars: any): string {
         var corps = Template.fromFile(this.chemin(name), vars)
         if (this.layout != "") {
-            var fusion = Map.set(vars, "content", corps)
+            // `content` est du HTML déjà rendu : on le marque « sûr » pour qu'il
+            // soit inséré brut dans {{content}} du layout (les autres variables
+            // restent échappées par défaut — protection anti-XSS).
+            var fusion = Map.set(vars, "content", Template.raw(corps))
             return Template.fromFile(this.chemin(this.layout), fusion)
         }
         return corps
