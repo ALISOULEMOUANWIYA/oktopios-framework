@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.20.0] — Base de données MySQL/MariaDB par configuration (XAMPP, O2switch)
+
+### Ajouté
+- **`Config.database()`** : renvoie le « handle » de base à passer à l'ORM
+  (`Repo`/`Schema`/`Migrator`) selon l'environnement, sans changer le code de
+  l'app :
+  - `DB_DRIVER=mysql` → connexion **MySQL/MariaDB** (XAMPP en local, O2switch en
+    prod) via `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`/`DB_PORT` ;
+  - sinon → fichier **SQLite** `DB_PATH` (défaut `app.db`).
+- **`Config.getOr(clé, défaut)`** : lecture de config avec valeur par défaut.
+
+  Exemple `.env.prod` :
+  ```
+  DB_DRIVER=mysql
+  DB_HOST=localhost
+  DB_USER=mon_user
+  DB_PASSWORD=secret
+  DB_NAME=ma_base
+  ```
+  ```okp
+  var cfg = new Config()
+  cfg.load("prod")
+  var repo = new Repo(cfg.database(), new Article())   // tourne sur MySQL
+  ```
+
+### Changé
+- Dépendances relevées à **`oktopios>=0.30.0`** et **`oktopios-orm>=0.9.0`**.
+
 ## [0.19.1] — Lien du site dans l'aide CLI
 
 ### Changé

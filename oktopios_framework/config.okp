@@ -8,6 +8,7 @@
 inject File
 inject String
 inject Map
+inject DataImport
 
 class Config {
     var values: any
@@ -53,5 +54,37 @@ class Config {
 
     fun has(cle: string): bool {
         return Map.has(this.values, cle)
+    }
+
+    // Valeur de config, ou une valeur par défaut si la clé est absente.
+    fun getOr(cle: string, defaut: any): any {
+        if (Map.has(this.values, cle)) { return Map.get(this.values, cle) }
+        return defaut
+    }
+
+    // Construit le « handle » de base de données à passer à l'ORM (Repo/Schema/
+    // Migrator), selon l'environnement :
+    //   DB_DRIVER=mysql  -> connexion MySQL/MariaDB (XAMPP, O2switch…)
+    //                       via DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT
+    //   sinon            -> fichier SQLite DB_PATH (défaut "app.db")
+    // Exemple .env.prod :
+    //   DB_DRIVER=mysql
+    //   DB_HOST=localhost
+    //   DB_USER=mon_user
+    //   DB_PASSWORD=secret
+    //   DB_NAME=ma_base
+    //   DB_PORT=3306
+    fun database(): any {
+        var driver = this.getOr("DB_DRIVER", "sqlite")
+        if (driver == "mysql" or driver == "mariadb") {
+            return DataImport.mysql(
+                this.getOr("DB_HOST", "127.0.0.1"),
+                this.getOr("DB_USER", "root"),
+                this.getOr("DB_PASSWORD", ""),
+                this.getOr("DB_NAME", ""),
+                int(this.getOr("DB_PORT", "3306"))
+            )
+        }
+        return this.getOr("DB_PATH", "app.db")
     }
 }
